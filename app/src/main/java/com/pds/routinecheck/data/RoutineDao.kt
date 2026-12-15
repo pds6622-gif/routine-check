@@ -1,0 +1,67 @@
+package com.pds.routinecheck.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RoutineDao {
+    // 하루 기록
+    @Query("SELECT * FROM day_record WHERE date = :date")
+    fun observeDay(date: String): Flow<DayRecord?>
+
+    @Query("SELECT * FROM day_record WHERE date = :date")
+    suspend fun getDay(date: String): DayRecord?
+
+    @Upsert
+    suspend fun upsertDay(day: DayRecord)
+
+    @Query("SELECT weight FROM day_record WHERE date < :date AND weight IS NOT NULL ORDER BY date DESC LIMIT 1")
+    fun observePrevWeight(date: String): Flow<Double?>
+
+    // 간식
+    @Query("SELECT * FROM snack WHERE date = :date ORDER BY time")
+    fun observeSnacks(date: String): Flow<List<Snack>>
+
+    @Insert
+    suspend fun insertSnack(snack: Snack)
+
+    @Delete
+    suspend fun deleteSnack(snack: Snack)
+
+    // 운동
+    @Query("SELECT * FROM exercise WHERE date = :date ORDER BY id")
+    fun observeExercises(date: String): Flow<List<Exercise>>
+
+    @Insert
+    suspend fun insertExercise(exercise: Exercise)
+
+    @Delete
+    suspend fun deleteExercise(exercise: Exercise)
+
+    // 금지행동
+    @Query("SELECT * FROM habit WHERE active = 1 ORDER BY sortOrder, id")
+    fun observeActiveHabits(): Flow<List<Habit>>
+
+    @Query("SELECT COUNT(*) FROM habit")
+    suspend fun habitCount(): Int
+
+    @Insert
+    suspend fun insertHabit(habit: Habit): Long
+
+    @Update
+    suspend fun updateHabit(habit: Habit)
+
+    @Query("SELECT * FROM habit_log WHERE date = :date")
+    fun observeHabitLogs(date: String): Flow<List<HabitLog>>
+
+    @Upsert
+    suspend fun upsertHabitLog(log: HabitLog)
+
+    @Query("DELETE FROM habit_log WHERE date = :date AND habitId = :habitId")
+    suspend fun deleteHabitLog(date: String, habitId: Long)
+}
