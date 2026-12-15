@@ -28,19 +28,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
+import androidx.compose.material.icons.filled.Notifications
+import com.pds.routinecheck.notify.ReminderScheduler
 import com.pds.routinecheck.ui.HabitManageScreen
 import com.pds.routinecheck.ui.RecordScreen
+import com.pds.routinecheck.ui.ReminderScreen
 
 class MainActivity : ComponentActivity() {
+    private val vm: DayViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ReminderScheduler.scheduleAll(this)
         setContent {
             RoutineTheme {
-                RoutineApp()
+                RoutineApp(vm)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.refreshToday()
     }
 }
 
@@ -58,7 +69,7 @@ fun RoutineTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun RoutineApp(vm: DayViewModel = viewModel()) {
+fun RoutineApp(vm: DayViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         bottomBar = {
@@ -75,13 +86,20 @@ fun RoutineApp(vm: DayViewModel = viewModel()) {
                     icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
                     label = { Text("금지행동") },
                 )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
+                    label = { Text("알림") },
+                )
             }
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when (tab) {
                 0 -> RecordScreen(vm)
-                else -> HabitManageScreen(vm)
+                1 -> HabitManageScreen(vm)
+                else -> ReminderScreen()
             }
         }
     }

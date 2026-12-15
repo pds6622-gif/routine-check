@@ -9,6 +9,8 @@ import com.pds.routinecheck.data.Exercise
 import com.pds.routinecheck.data.Habit
 import com.pds.routinecheck.data.HabitLog
 import com.pds.routinecheck.data.Snack
+import com.pds.routinecheck.notify.Notifier
+import com.pds.routinecheck.notify.Reminder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +49,22 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     val habits: StateFlow<List<Habit>> =
         dao.observeActiveHabits().stateIn(viewModelScope, started, emptyList())
 
+    private var lastToday: LocalDate = LocalDate.now()
+
+    /** 앱을 다시 열었을 때 날짜가 바뀌었으면 오늘로 이동 (오늘을 보고 있던 경우만) */
+    fun refreshToday() {
+        val now = LocalDate.now()
+        if (now != lastToday) {
+            if (_date.value == lastToday) _date.value = now
+            lastToday = now
+        }
+    }
+
+    /** 오늘 기록을 입력하면 해당 알림을 지움 */
+    private fun clearNotice(r: Reminder) {
+        if (_date.value == LocalDate.now()) Notifier.cancel(getApplication(), r)
+    }
+
     fun setDate(d: LocalDate) {
         val today = LocalDate.now()
         _date.value = if (d.isAfter(today)) today else d
@@ -61,6 +79,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setMeal(slot: Int, level: Int?) {
+        if (level != null) clearNotice(listOf(Reminder.BREAKFAST, Reminder.LUNCH, Reminder.DINNER)[slot.coerceIn(0, 2)])
         editDay {
             when (slot) {
                 0 -> it.copy(breakfast = level)
@@ -71,10 +90,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setSleep(bed: String?, wake: String?) {
+        if (bed != null && wake != null) clearNotice(Reminder.SLEEP)
         editDay { it.copy(bedTime = bed, wakeTime = wake, sleepMinutes = sleepMinutes(bed, wake), sleepAuto = false) }
     }
 
     fun setWeight(w: Double?) {
+        if (w != null) clearNotice(Reminder.WEIGHT)
         editDay { it.copy(weight = w) }
     }
 
@@ -92,6 +113,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addExercise(type: Int, minutes: Int) {
+        clearNotice(Reminder.EXERCISE)
         val key = _date.value.toString()
         viewModelScope.launch { dao.insertExercise(Exercise(date = key, type = type, minutes = minutes)) }
     }

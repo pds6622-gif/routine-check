@@ -62,6 +62,16 @@ interface RoutineDao {
     @Upsert
     suspend fun upsertHabitLog(log: HabitLog)
 
+    // 알림용: 오늘 기록 여부 확인
+    @Query("SELECT COUNT(*) FROM exercise WHERE date = :date")
+    suspend fun exerciseCount(date: String): Int
+
+    @Query("SELECT COUNT(*) FROM habit WHERE active = 1")
+    suspend fun activeHabitCount(): Int
+
+    @Query("SELECT COUNT(*) FROM habit_log l INNER JOIN habit h ON h.id = l.habitId WHERE l.date = :date AND h.active = 1")
+    suspend fun activeHabitLogCount(date: String): Int
+
     @Query("DELETE FROM habit_log WHERE date = :date AND habitId = :habitId")
     suspend fun deleteHabitLog(date: String, habitId: Long)
 }

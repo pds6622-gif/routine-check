@@ -1,0 +1,182 @@
+package com.pds.routinecheck.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.pds.routinecheck.notify.Notifier
+import com.pds.routinecheck.notify.Reminder
+import com.pds.routinecheck.notify.ReminderPrefs
+import com.pds.routinecheck.notify.ReminderScheduler
+
+private data class ReminderState(val enabled: Boolean, val time: String)
+
+private fun loadStates(ctx: Context): Map<Reminder, ReminderState> =
+    Reminder.entries.associateWith { ReminderState(ReminderPrefs.isEnabled(ctx, it), ReminderPrefs.time(ctx, it)) }
+
+@SuppressLint("BatteryLife")
+@Composable
+fun ReminderScreen() {
+    val ctx = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+
+    val notifOk = remember(refresh) { Notifier.hasPermission(ctx) }
+    val exactOk = remember(refresh) {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ctx.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+    }
+    val batteryOk = remember(refresh) {
+        ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+    }
+    var states by remember { mutableStateOf(loadStates(ctx)) }
+
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refresh++
+        ReminderScheduler.scheduleAll(ctx)
+    }
+
+    fun update(r: Reminder, enabled: Boolean, time: String) {
+        ReminderPrefs.setEnabled(ctx, r, enabled)
+        ReminderPrefs.setTime(ctx, r, time)
+        ReminderScheduler.schedule(ctx, r)
+        states = loadStates(ctx)
+    }
+
+    fun open(intent: Intent) {
+        try {
+            ctx.startActivity(intent)
+        } catch (e: Exception) {
+            ctx.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")),
+            )
+        }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Text("알림", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "켜 둔 항목을 정한 시간까지 오늘 기록하지 않았으면 알려줘요. 이미 기록했으면 알림이 오지 않아요.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (!notifOk) {
+            item {
+                WarnCard("알림 권한이 꺼져 있어요.", "허용하기") {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
+        if (!exactOk) {
+            item {
+                WarnCard("정확한 시간 알림이 꺼져 있어서 몇 분 늦게 올 수 있어요.", "설정 열기") {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
+                    }
+                }
+            }
+        }
+        if (!batteryOk) {
+            item {
+                WarnCard("배터리 최적화 때문에 알림이 오지 않을 수 있어요.", "제외하기") {
+                    open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                }
+            }
+        }
+
+        items(Reminder.entries) { r ->
+            val s = states[r] ?: ReminderState(false, r.defaultTime)
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(r.label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        showTimePicker(ctx, s.time) { t -> update(r, s.enabled, t) }
+                    }) { Text(s.time, style = MaterialTheme.typography.titleMedium) }
+                    Switch(
+                        checked = s.enabled,
+                        onCheckedChange = { on ->
+                            update(r, on, s.time)
+                            if (on && !Notifier.hasPermission(ctx) && Build.VERSION.SDK_INT >= 33) {
+                                permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = {
+                    if (Notifier.hasPermission(ctx)) {
+                        Notifier.showTest(ctx)
+                    } else {
+                        Toast.makeText(ctx, "먼저 알림 권한을 허용하세요", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("테스트 알림 보내기") }
+        }
+    }
+}
+
+@Composable
+private fun WarnCard(text: String, button: String, onClick: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text, color = MaterialTheme.colorScheme.onErrorContainer)
+            Button(onClick = onClick) { Text(button) }
+        }
+    }
+}
