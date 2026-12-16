@@ -45,6 +45,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.rememberCoroutineScope
+import com.pds.routinecheck.data.Backup
+import com.pds.routinecheck.data.BackupSummary
+import kotlinx.coroutines.launch
 import com.pds.routinecheck.data.GoalPrefs
 import com.pds.routinecheck.data.Goals
 import com.pds.routinecheck.notify.Notifier
@@ -200,6 +205,90 @@ fun ReminderScreen() {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("테스트 알림 보내기") }
         }
+
+        item { BackupCard() }
+    }
+}
+
+@Composable
+private fun BackupCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var last by remember { mutableStateOf(Backup.lastBackup(ctx)) }
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun summary(s: BackupSummary) =
+        "${s.days}일 기록, 운동 ${s.exercises}건, 간식 ${s.snacks}건, 금지행동 체크 ${s.habitLogs}건"
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                try {
+                    val s = Backup.export(ctx, uri)
+                    last = Backup.lastBackup(ctx)
+                    Toast.makeText(ctx, "백업 완료: ${summary(s)}", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "백업 실패: ${e.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) pendingRestore = uri
+    }
+
+    SectionCard("백업") {
+        Text(
+            "기록은 이 폰에만 저장돼요. 폰을 바꾸거나 잃어버릴 때를 대비해 가끔 백업 파일을 만들어 두세요. 저장 위치로 Google 드라이브를 고르면 폰 밖에 안전하게 보관돼요.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            if (last == null) "아직 백업한 적이 없어요" else "마지막 백업: $last",
+            fontWeight = FontWeight.Medium,
+        )
+        Button(
+            onClick = { exportLauncher.launch(Backup.defaultFileName()) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("백업 파일 만들기") }
+        OutlinedButton(
+            onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("백업 파일에서 복원") }
+    }
+
+    val target = pendingRestore
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("복원할까요?") },
+            text = { Text("지금 폰에 있는 기록을 모두 지우고 백업 파일 내용으로 바꿉니다. 되돌릴 수 없어요.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestore = null
+                    busy = true
+                    scope.launch {
+                        try {
+                            val s = Backup.import(ctx, target)
+                            Toast.makeText(ctx, "복원 완료: ${summary(s)}", Toast.LENGTH_LONG).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(ctx, "복원 실패: ${e.message}", Toast.LENGTH_LONG).show()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text("복원") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("취소") } },
+        )
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -107,7 +108,8 @@ fun RoutineApp(vm: DayViewModel) {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        // imePadding: 키보드가 올라오면 그만큼 화면을 줄여 입력칸이 가려지지 않게
+        Box(Modifier.padding(padding).imePadding()) {
             when (tab) {
                 0 -> RecordScreen(vm)
                 1 -> {

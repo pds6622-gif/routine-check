@@ -3,6 +3,7 @@ package com.pds.routinecheck.data
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
@@ -77,6 +78,52 @@ interface RoutineDao {
 
     @Query("SELECT * FROM habit_log ORDER BY date DESC")
     fun observeAllHabitLogs(): Flow<List<HabitLog>>
+
+    // 백업용: 전체 조회 / 전체 삭제 / 일괄 입력
+    @Query("SELECT * FROM day_record ORDER BY date")
+    suspend fun allDays(): List<DayRecord>
+
+    @Query("SELECT * FROM snack ORDER BY date, time")
+    suspend fun allSnacks(): List<Snack>
+
+    @Query("SELECT * FROM exercise ORDER BY date, id")
+    suspend fun allExercises(): List<Exercise>
+
+    @Query("SELECT * FROM habit ORDER BY id")
+    suspend fun allHabits(): List<Habit>
+
+    @Query("SELECT * FROM habit_log ORDER BY date")
+    suspend fun allHabitLogs(): List<HabitLog>
+
+    @Query("DELETE FROM day_record")
+    suspend fun clearDays()
+
+    @Query("DELETE FROM snack")
+    suspend fun clearSnacks()
+
+    @Query("DELETE FROM exercise")
+    suspend fun clearExercises()
+
+    @Query("DELETE FROM habit")
+    suspend fun clearHabits()
+
+    @Query("DELETE FROM habit_log")
+    suspend fun clearHabitLogs()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDays(list: List<DayRecord>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSnacks(list: List<Snack>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExercises(list: List<Exercise>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHabits(list: List<Habit>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHabitLogs(list: List<HabitLog>)
 
     // 알림용: 오늘 기록 여부 확인
     @Query("SELECT COUNT(*) FROM exercise WHERE date = :date")

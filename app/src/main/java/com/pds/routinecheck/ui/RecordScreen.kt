@@ -46,6 +46,13 @@ import com.pds.routinecheck.data.Habit
 import com.pds.routinecheck.data.HabitLog
 import com.pds.routinecheck.data.Labels
 import com.pds.routinecheck.data.Snack
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -421,20 +428,37 @@ private fun HabitSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MemoSection(date: LocalDate, memo: String?, onSave: (String?) -> Unit) {
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val bringIntoView = remember { BringIntoViewRequester() }
     var text by remember(date, memo) { mutableStateOf(memo ?: "") }
     SectionCard("메모") {
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it.take(500) },
+            onValueChange = {
+                text = it.take(500)
+                scope.launch { bringIntoView.bringIntoView() }
+            },
             placeholder = { Text("예: 회식, 감기") },
             minLines = 2,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        // 키보드가 다 올라온 뒤 입력칸과 저장 버튼이 보이도록 스크롤
+                        scope.launch {
+                            delay(350)
+                            bringIntoView.bringIntoView()
+                        }
+                    }
+                },
         )
         Button(
+            modifier = Modifier.bringIntoViewRequester(bringIntoView),
             onClick = {
                 onSave(text)
                 focus.clearFocus()
