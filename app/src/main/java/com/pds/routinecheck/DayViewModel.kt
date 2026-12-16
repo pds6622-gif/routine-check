@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import com.pds.routinecheck.stats.Scoring
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,6 +50,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
 
     val habits: StateFlow<List<Habit>> =
         dao.observeActiveHabits().stateIn(viewModelScope, started, emptyList())
+
+    val streaks: StateFlow<Map<Long, Int>> =
+        dao.observeAllHabitLogs().map { Scoring.streaks(it, LocalDate.now()) }
+            .stateIn(viewModelScope, started, emptyMap())
 
     private var lastToday: LocalDate = LocalDate.now()
 

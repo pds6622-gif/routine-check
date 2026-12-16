@@ -30,6 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.viewModels
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pds.routinecheck.stats.StatsViewModel
+import com.pds.routinecheck.ui.StatsScreen
 import com.pds.routinecheck.notify.ReminderScheduler
 import com.pds.routinecheck.sleep.SleepTracker
 import com.pds.routinecheck.ui.HabitManageScreen
@@ -85,12 +89,18 @@ fun RoutineApp(vm: DayViewModel) {
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-                    label = { Text("금지행동") },
+                    icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                    label = { Text("통계") },
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
+                    label = { Text("금지행동") },
+                )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     label = { Text("설정") },
                 )
@@ -100,7 +110,14 @@ fun RoutineApp(vm: DayViewModel) {
         Box(Modifier.padding(padding)) {
             when (tab) {
                 0 -> RecordScreen(vm)
-                1 -> HabitManageScreen(vm)
+                1 -> {
+                    val statsVm: StatsViewModel = viewModel()
+                    StatsScreen(statsVm) { d ->
+                        vm.setDate(d)
+                        tab = 0
+                    }
+                }
+                2 -> HabitManageScreen(vm)
                 else -> ReminderScreen()
             }
         }

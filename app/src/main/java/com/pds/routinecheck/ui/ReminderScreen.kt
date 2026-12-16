@@ -41,6 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
+import com.pds.routinecheck.data.GoalPrefs
+import com.pds.routinecheck.data.Goals
 import com.pds.routinecheck.notify.Notifier
 import com.pds.routinecheck.notify.Reminder
 import com.pds.routinecheck.notify.ReminderPrefs
@@ -96,6 +102,8 @@ fun ReminderScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item { GoalsCard() }
+
         item {
             Text("수면 자동 추정", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
@@ -192,6 +200,61 @@ fun ReminderScreen() {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("테스트 알림 보내기") }
         }
+    }
+}
+
+@Composable
+private fun GoalsCard() {
+    val ctx = LocalContext.current
+    val focus = LocalFocusManager.current
+    val saved = remember { GoalPrefs.load(ctx) }
+    var weight by remember { mutableStateOf(saved.weight?.let { formatWeight(it) } ?: "") }
+    var sleep by remember { mutableStateOf(fmt1(saved.sleepHours.toFloat())) }
+    var exercise by remember { mutableStateOf(saved.weeklyExercise.toString()) }
+
+    SectionCard("목표") {
+        OutlinedTextField(
+            value = weight,
+            onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == '.' }) weight = v },
+            label = { Text("목표 몸무게 (kg, 비워두면 없음)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = sleep,
+            onValueChange = { v -> if (v.length <= 4 && v.all { it.isDigit() || it == '.' }) sleep = v },
+            label = { Text("목표 수면 (시간)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = exercise,
+            onValueChange = { v -> if (v.length <= 4 && v.all { it.isDigit() }) exercise = v },
+            label = { Text("주간 운동 목표 (분)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = {
+            val w = weight.toDoubleOrNull()
+            val s = sleep.toDoubleOrNull()
+            val e = exercise.toIntOrNull()
+            when {
+                weight.isNotBlank() && (w == null || w < 20.0 || w > 300.0) ->
+                    Toast.makeText(ctx, "몸무게는 20~300 사이로 입력하세요", Toast.LENGTH_SHORT).show()
+                s == null || s < 3.0 || s > 14.0 ->
+                    Toast.makeText(ctx, "수면은 3~14시간 사이로 입력하세요", Toast.LENGTH_SHORT).show()
+                e == null || e < 0 || e > 3000 ->
+                    Toast.makeText(ctx, "운동은 0~3000분 사이로 입력하세요", Toast.LENGTH_SHORT).show()
+                else -> {
+                    GoalPrefs.save(ctx, Goals(weight = if (weight.isBlank()) null else w, sleepHours = s, weeklyExercise = e))
+                    focus.clearFocus()
+                    Toast.makeText(ctx, "목표를 저장했어요", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }) { Text("저장") }
     }
 }
 

@@ -58,6 +58,7 @@ fun RecordScreen(vm: DayViewModel) {
     val habits by vm.habits.collectAsStateWithLifecycle()
     val logs by vm.habitLogs.collectAsStateWithLifecycle()
     val prevWeight by vm.prevWeight.collectAsStateWithLifecycle()
+    val streaks by vm.streaks.collectAsStateWithLifecycle()
 
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
@@ -82,7 +83,7 @@ fun RecordScreen(vm: DayViewModel) {
         }
         item { SleepSection(date, day, onConfirm = { vm.confirmSleep() }) { b, w -> vm.setSleep(b, w) } }
         item { WeightSection(date, day?.weight, prevWeight) { vm.setWeight(it) } }
-        item { HabitSection(habits, logs) { id, kept -> vm.setHabit(id, kept) } }
+        item { HabitSection(habits, logs, streaks) { id, kept -> vm.setHabit(id, kept) } }
         item { MemoSection(date, day?.memo) { vm.setMemo(it) } }
     }
 }
@@ -376,7 +377,12 @@ private fun WeightSection(date: LocalDate, weight: Double?, prev: Double?, onSav
 }
 
 @Composable
-private fun HabitSection(habits: List<Habit>, logs: List<HabitLog>, onSet: (Long, Boolean?) -> Unit) {
+private fun HabitSection(
+    habits: List<Habit>,
+    logs: List<HabitLog>,
+    streaks: Map<Long, Int>,
+    onSet: (Long, Boolean?) -> Unit,
+) {
     SectionCard("하지 말아야 할 행동") {
         if (habits.isEmpty()) {
             Text(
@@ -392,7 +398,17 @@ private fun HabitSection(habits: List<Habit>, logs: List<HabitLog>, onSet: (Long
                 null -> null
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(h.name, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(h.name)
+                    val n = streaks[h.id] ?: 0
+                    if (n > 0) {
+                        Text(
+                            "${n}일째",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = KEPT_COLOR,
+                        )
+                    }
+                }
                 SegmentedSelector(
                     options = listOf("지킴 O", "어김 X"),
                     selected = sel,

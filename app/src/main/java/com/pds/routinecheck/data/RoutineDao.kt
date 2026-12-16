@@ -62,6 +62,22 @@ interface RoutineDao {
     @Upsert
     suspend fun upsertHabitLog(log: HabitLog)
 
+    // 통계용: 기간 조회
+    @Query("SELECT * FROM day_record WHERE date BETWEEN :start AND :end")
+    fun daysBetween(start: String, end: String): Flow<List<DayRecord>>
+
+    @Query("SELECT * FROM exercise WHERE date BETWEEN :start AND :end")
+    fun exercisesBetween(start: String, end: String): Flow<List<Exercise>>
+
+    @Query("SELECT * FROM snack WHERE date BETWEEN :start AND :end")
+    fun snacksBetween(start: String, end: String): Flow<List<Snack>>
+
+    @Query("SELECT * FROM habit_log WHERE date BETWEEN :start AND :end")
+    fun habitLogsBetween(start: String, end: String): Flow<List<HabitLog>>
+
+    @Query("SELECT * FROM habit_log ORDER BY date DESC")
+    fun observeAllHabitLogs(): Flow<List<HabitLog>>
+
     // 알림용: 오늘 기록 여부 확인
     @Query("SELECT COUNT(*) FROM exercise WHERE date = :date")
     suspend fun exerciseCount(date: String): Int
