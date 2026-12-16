@@ -29,8 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.viewModels
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import com.pds.routinecheck.notify.ReminderScheduler
+import com.pds.routinecheck.sleep.SleepTracker
 import com.pds.routinecheck.ui.HabitManageScreen
 import com.pds.routinecheck.ui.RecordScreen
 import com.pds.routinecheck.ui.ReminderScreen
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ReminderScheduler.scheduleAll(this)
+        SleepTracker.schedule(this)
         setContent {
             RoutineTheme {
                 RoutineApp(vm)
@@ -89,8 +91,8 @@ fun RoutineApp(vm: DayViewModel) {
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
-                    label = { Text("알림") },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    label = { Text("설정") },
                 )
             }
         },

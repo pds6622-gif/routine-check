@@ -45,6 +45,7 @@ import com.pds.routinecheck.notify.Notifier
 import com.pds.routinecheck.notify.Reminder
 import com.pds.routinecheck.notify.ReminderPrefs
 import com.pds.routinecheck.notify.ReminderScheduler
+import com.pds.routinecheck.sleep.SleepTracker
 
 private data class ReminderState(val enabled: Boolean, val time: String)
 
@@ -67,6 +68,7 @@ fun ReminderScreen() {
         ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
     }
     var states by remember { mutableStateOf(loadStates(ctx)) }
+    var sleepAuto by remember { mutableStateOf(SleepTracker.isEnabled(ctx)) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         refresh++
@@ -94,6 +96,31 @@ fun ReminderScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item {
+            Text("수면 자동 추정", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("충전 시간으로 수면 기록", fontWeight = FontWeight.Medium)
+                        Text(
+                            "밤 9시 이후 충전기를 꽂은 시각을 취침, 아침에 뺀 시각을 기상으로 기록해요. 오차는 10분 정도이고, 직접 입력한 값은 덮어쓰지 않아요.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = sleepAuto,
+                        onCheckedChange = {
+                            SleepTracker.setEnabled(ctx, it)
+                            sleepAuto = it
+                        },
+                    )
+                }
+            }
+        }
+
         item {
             Text("알림", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(

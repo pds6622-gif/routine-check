@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.pds.routinecheck.data.AppDatabase
+import com.pds.routinecheck.sleep.SleepTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -20,7 +21,7 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (ReminderPrefs.isEnabled(ctx, r) && !isDone(ctx, r)) {
-                    Notifier.show(ctx, r)
+                    Notifier.show(ctx, r, messageFor(ctx, r))
                 }
                 ReminderScheduler.schedule(ctx, r)
             } finally {
@@ -29,13 +30,22 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
+    /** 수면이 충전 기록으로 추정돼 있으면 확인 요청 문구로 */
+    private suspend fun messageFor(ctx: Context, r: Reminder): String {
+        if (r != Reminder.SLEEP) return r.message
+        val day = AppDatabase.get(ctx).dao().getDay(LocalDate.now().toString())
+        val m = day?.sleepMinutes
+        if (day == null || !day.sleepAuto || m == null) return r.message
+        return "충전 기록 추정: ${day.bedTime} ~ ${day.wakeTime} (${m / 60}시간 ${m % 60}분). 맞는지 확인하세요"
+    }
+
     private suspend fun isDone(ctx: Context, r: Reminder): Boolean {
         val dao = AppDatabase.get(ctx).dao()
         val today = LocalDate.now().toString()
         val day = dao.getDay(today)
         return when (r) {
             Reminder.WEIGHT -> day?.weight != null
-            Reminder.SLEEP -> day?.sleepMinutes != null
+            Reminder.SLEEP -> day?.sleepMinutes != null && !day.sleepAuto
             Reminder.BREAKFAST -> day?.breakfast != null
             Reminder.LUNCH -> day?.lunch != null
             Reminder.DINNER -> day?.dinner != null
@@ -52,5 +62,6 @@ class ReminderReceiver : BroadcastReceiver() {
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         ReminderScheduler.scheduleAll(context.applicationContext)
+        SleepTracker.schedule(context.applicationContext)
     }
 }

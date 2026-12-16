@@ -30,7 +30,8 @@ object Notifier {
         )
     }
 
-    fun show(ctx: Context, r: Reminder) = post(ctx, r.id, "루틴체크 · ${r.label}", r.message)
+    fun show(ctx: Context, r: Reminder, text: String = r.message) =
+        post(ctx, r.id, "루틴체크 · ${r.label}", text)
 
     fun showTest(ctx: Context) = post(ctx, TEST_ID, "루틴체크", "알림이 정상적으로 동작해요")
 

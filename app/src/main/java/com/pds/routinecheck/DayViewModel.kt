@@ -94,6 +94,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
         editDay { it.copy(bedTime = bed, wakeTime = wake, sleepMinutes = sleepMinutes(bed, wake), sleepAuto = false) }
     }
 
+    /** 충전 기록으로 추정한 수면을 맞다고 확인 */
+    fun confirmSleep() {
+        clearNotice(Reminder.SLEEP)
+        editDay { it.copy(sleepAuto = false) }
+    }
+
     fun setWeight(w: Double?) {
         if (w != null) clearNotice(Reminder.WEIGHT)
         editDay { it.copy(weight = w) }

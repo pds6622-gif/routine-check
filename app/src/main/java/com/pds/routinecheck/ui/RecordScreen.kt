@@ -80,7 +80,7 @@ fun RecordScreen(vm: DayViewModel) {
                 onDelete = { vm.deleteExercise(it) },
             )
         }
-        item { SleepSection(date, day) { b, w -> vm.setSleep(b, w) } }
+        item { SleepSection(date, day, onConfirm = { vm.confirmSleep() }) { b, w -> vm.setSleep(b, w) } }
         item { WeightSection(date, day?.weight, prevWeight) { vm.setWeight(it) } }
         item { HabitSection(habits, logs) { id, kept -> vm.setHabit(id, kept) } }
         item { MemoSection(date, day?.memo) { vm.setMemo(it) } }
@@ -284,7 +284,12 @@ private fun AddExerciseDialog(onDismiss: () -> Unit, onAdd: (Int, Int) -> Unit) 
 }
 
 @Composable
-private fun SleepSection(date: LocalDate, day: DayRecord?, onSet: (String?, String?) -> Unit) {
+private fun SleepSection(
+    date: LocalDate,
+    day: DayRecord?,
+    onConfirm: () -> Unit,
+    onSet: (String?, String?) -> Unit,
+) {
     val ctx = LocalContext.current
     val bed = day?.bedTime
     val wake = day?.wakeTime
@@ -307,6 +312,14 @@ private fun SleepSection(date: LocalDate, day: DayRecord?, onSet: (String?, Stri
         val mins = day?.sleepMinutes
         if (mins != null) {
             Text("총 ${formatMinutes(mins)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        if (mins != null && day?.sleepAuto == true) {
+            Text(
+                "충전 기록으로 추정한 값이에요. 맞으면 확인을, 다르면 시간을 눌러 고쳐 주세요.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Button(onClick = onConfirm) { Text("맞아요") }
         }
         if (bed != null || wake != null) {
             TextButton(onClick = { onSet(null, null) }) { Text("지우기") }
