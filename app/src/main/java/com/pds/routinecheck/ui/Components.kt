@@ -100,7 +100,7 @@ fun formatDate(d: LocalDate): String =
 
 fun formatMonthDay(d: LocalDate): String = "${d.monthValue}/${d.dayOfMonth}"
 
-fun formatWeight(w: Double): String = String.format(Locale.US, "%.1f", w)
+fun formatWeight(w: Double): String = String.format(Locale.US, "%.2f", w)
 
 fun formatMinutes(m: Int): String = when {
     m < 60 -> "${m}분"

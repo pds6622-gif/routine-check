@@ -115,9 +115,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
         editDay { it.copy(memo = m?.takeIf { s -> s.isNotBlank() }) }
     }
 
-    fun addSnack(amount: Int, time: String) {
+    fun addSnack(amount: Int, time: String, content: String?) {
         val key = _date.value.toString()
-        viewModelScope.launch { dao.insertSnack(Snack(date = key, amount = amount, time = time)) }
+        val c = content?.trim()?.takeIf { it.isNotEmpty() }
+        viewModelScope.launch { dao.insertSnack(Snack(date = key, amount = amount, time = time, content = c)) }
+    }
+
+    fun renameHabit(h: Habit, name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        viewModelScope.launch { dao.updateHabit(h.copy(name = n)) }
     }
 
     fun deleteSnack(s: Snack) {

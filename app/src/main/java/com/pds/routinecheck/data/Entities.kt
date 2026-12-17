@@ -25,6 +25,7 @@ data class Snack(
     val date: String,
     val amount: Int, // 0 소량, 1 보통, 2 많이
     val time: String,
+    val content: String? = null, // 예: 과자, 빵 (DB 버전 2에서 추가)
 )
 
 @Entity(tableName = "exercise", indices = [Index("date")])

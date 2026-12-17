@@ -264,7 +264,7 @@ private fun Graphs(g: GraphData, goals: Goals) {
             if (recent != null && firstW != null) {
                 val diff = recent - firstW
                 val sign = if (diff > 0) "+" else ""
-                Text("최근 ${fmt1(recent)}kg · 기간 변화 $sign${fmt1(diff)}kg", fontWeight = FontWeight.Medium)
+                Text("최근 ${formatWeight(recent.toDouble())}kg · 기간 변화 $sign${formatWeight(diff.toDouble())}kg", fontWeight = FontWeight.Medium)
             }
             LineChart(weights, avg, goals.weight?.toFloat())
             AxisLabels(first, last)

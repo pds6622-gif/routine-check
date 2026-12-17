@@ -58,7 +58,12 @@ object Backup {
                 }
             })
             .put("snacks", JSONArray().apply {
-                snacks.forEach { put(JSONObject().put("id", it.id).put("date", it.date).put("amount", it.amount).put("time", it.time)) }
+                snacks.forEach {
+                    put(
+                        JSONObject().put("id", it.id).put("date", it.date).put("amount", it.amount)
+                            .put("time", it.time).putOpt("content", it.content),
+                    )
+                }
             })
             .put("exercises", JSONArray().apply {
                 exercises.forEach { put(JSONObject().put("id", it.id).put("date", it.date).put("type", it.type).put("minutes", it.minutes)) }
@@ -114,7 +119,13 @@ object Backup {
             )
         }
         val snacks = root.optJSONArray("snacks").objects().map { o ->
-            Snack(id = o.optLong("id", 0), date = o.getString("date"), amount = o.getInt("amount"), time = o.getString("time"))
+            Snack(
+                id = o.optLong("id", 0),
+                date = o.getString("date"),
+                amount = o.getInt("amount"),
+                time = o.getString("time"),
+                content = o.strOrNull("content"),
+            )
         }
         val exercises = root.optJSONArray("exercises").objects().map { o ->
             Exercise(id = o.optLong("id", 0), date = o.getString("date"), type = o.getInt("type"), minutes = o.getInt("minutes"))

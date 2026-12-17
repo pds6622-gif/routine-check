@@ -46,6 +46,20 @@ import com.pds.routinecheck.data.Habit
 import com.pds.routinecheck.data.HabitLog
 import com.pds.routinecheck.data.Labels
 import com.pds.routinecheck.data.Snack
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -77,7 +91,7 @@ fun RecordScreen(vm: DayViewModel) {
                 day = day,
                 snacks = snacks,
                 onMeal = { slot, level -> vm.setMeal(slot, level) },
-                onAddSnack = { a, t -> vm.addSnack(a, t) },
+                onAddSnack = { a, t, c -> vm.addSnack(a, t, c) },
                 onDeleteSnack = { vm.deleteSnack(it) },
             )
         }
@@ -141,7 +155,7 @@ private fun MealSection(
     day: DayRecord?,
     snacks: List<Snack>,
     onMeal: (Int, Int?) -> Unit,
-    onAddSnack: (Int, String) -> Unit,
+    onAddSnack: (Int, String, String?) -> Unit,
     onDeleteSnack: (Snack) -> Unit,
 ) {
     var showAdd by remember { mutableStateOf(false) }
@@ -165,7 +179,8 @@ private fun MealSection(
         snacks.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${s.time}   ${Labels.SNACK_AMOUNTS.getOrElse(s.amount) { "?" }}",
+                    "${s.time}   ${Labels.SNACK_AMOUNTS.getOrElse(s.amount) { "?" }}" +
+                        (s.content?.let { "  ·  $it" } ?: ""),
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { onDeleteSnack(s) }) {
@@ -180,15 +195,23 @@ private fun MealSection(
 }
 
 @Composable
-private fun AddSnackDialog(onDismiss: () -> Unit, onAdd: (Int, String) -> Unit) {
+private fun AddSnackDialog(onDismiss: () -> Unit, onAdd: (Int, String, String?) -> Unit) {
     val ctx = LocalContext.current
     var amount by remember { mutableStateOf<Int?>(1) }
     var time by remember { mutableStateOf(nowHm()) }
+    var content by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("간식 추가") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it.take(30) },
+                    label = { Text("내용 (예: 과자, 빵, 커피)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text("양")
                 SegmentedSelector(Labels.SNACK_AMOUNTS, amount, { amount = it })
                 OutlinedButton(onClick = { showTimePicker(ctx, time) { time = it } }) {
@@ -200,7 +223,7 @@ private fun AddSnackDialog(onDismiss: () -> Unit, onAdd: (Int, String) -> Unit) 
             TextButton(
                 enabled = amount != null,
                 onClick = {
-                    amount?.let { onAdd(it, time) }
+                    amount?.let { onAdd(it, time, content) }
                     onDismiss()
                 },
             ) { Text("추가") }
@@ -335,6 +358,73 @@ private fun SleepSection(
     }
 }
 
+/**
+ * 좌우로 드래그해서 몸무게 조절. 오른쪽 = 증가, 왼쪽 = 감소.
+ * 눈금 한 칸(6dp) = 0.01kg, 10칸마다 긴 눈금(0.1kg). 한 칸마다 진동.
+ */
+@Composable
+private fun WeightDragBar(current: () -> Double, onChange: (Double) -> Unit) {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val stepPx = with(density) { 6.dp.toPx() }
+    var acc by remember { mutableFloatStateOf(0f) }      // 아직 반영 안 된 드래그 거리
+    var offset by remember { mutableFloatStateOf(0f) }   // 눈금 그림 이동량
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val centerColor = MaterialTheme.colorScheme.primary
+    val dragState = rememberDraggableState { delta ->
+        acc += delta
+        offset += delta
+        val steps = (acc / stepPx).toInt()
+        if (steps != 0) {
+            acc -= steps * stepPx
+            val v = (Math.round((current() + steps * 0.01) * 100) / 100.0).coerceIn(20.0, 300.0)
+            onChange(v)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Horizontal,
+                    onDragStopped = { acc = 0f },
+                ),
+        ) {
+            val cx = size.width / 2
+            val shift = offset % (stepPx * 10)
+            // 손가락을 따라 눈금이 움직이도록 그림
+            var i = -((cx / stepPx).toInt() + 12)
+            while (i <= (cx / stepPx).toInt() + 12) {
+                val x = cx + i * stepPx + shift
+                if (x in 0f..size.width) {
+                    val long = Math.floorMod(i, 10) == 0
+                    val h = if (long) size.height * 0.6f else size.height * 0.3f
+                    drawLine(
+                        tickColor.copy(alpha = if (long) 0.8f else 0.4f),
+                        Offset(x, (size.height - h) / 2),
+                        Offset(x, (size.height + h) / 2),
+                        strokeWidth = if (long) 2.dp.toPx() else 1.dp.toPx(),
+                    )
+                }
+                i++
+            }
+            drawLine(centerColor, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 3.dp.toPx())
+        }
+        Text(
+            "◀ 감소   좌우로 드래그 (한 칸 0.01kg)   증가 ▶",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 private fun WeightSection(date: LocalDate, weight: Double?, prev: Double?, onSave: (Double?) -> Unit) {
     val ctx = LocalContext.current
@@ -344,7 +434,11 @@ private fun WeightSection(date: LocalDate, weight: Double?, prev: Double?, onSav
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = text,
-                onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == '.' }) text = v },
+                onValueChange = { v ->
+                    val ok = v.length <= 6 && v.all { it.isDigit() || it == '.' } &&
+                        v.count { it == '.' } <= 1 && v.substringAfter('.', "").length <= 2
+                    if (ok) text = v
+                },
                 label = { Text("kg") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -363,6 +457,15 @@ private fun WeightSection(date: LocalDate, weight: Double?, prev: Double?, onSav
                 }
             }) { Text("저장") }
         }
+        if (prev != null) {
+            OutlinedButton(onClick = { text = formatWeight(prev) }, modifier = Modifier.fillMaxWidth()) {
+                Text("직전 몸무게 가져오기 (${formatWeight(prev)}kg)")
+            }
+        }
+        WeightDragBar(
+            current = { text.toDoubleOrNull() ?: prev ?: weight ?: 60.0 },
+            onChange = { text = formatWeight(it) },
+        )
         if (prev != null) {
             if (weight != null) {
                 val diff = weight - prev

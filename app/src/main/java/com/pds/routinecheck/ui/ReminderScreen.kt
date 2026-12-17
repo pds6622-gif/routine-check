@@ -304,7 +304,7 @@ private fun GoalsCard() {
     SectionCard("목표") {
         OutlinedTextField(
             value = weight,
-            onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == '.' }) weight = v },
+            onValueChange = { v -> if (v.length <= 6 && v.all { it.isDigit() || it == '.' }) weight = v },
             label = { Text("목표 몸무게 (kg, 비워두면 없음)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

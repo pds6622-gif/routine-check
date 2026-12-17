@@ -13,8 +13,8 @@ android {
         applicationId = "com.pds.routinecheck"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.0.0"
+        versionCode = 6
+        versionName = "1.1.0"
     }
 
     // 고정 서명키: 새 버전을 덮어 설치해도 기록이 지워지지 않도록 항상 같은 키로 서명
